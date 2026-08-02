@@ -1,1 +1,8 @@
-
+{
+  "endpoint": "/repos/alaminsohagofficial/dbbl-core-auth-service/contents/docs",
+  "page": 1,
+  "perPage": 100,
+  "repo": "alaminsohagofficial/dbbl-core-auth-service",
+  "task": "List files in docs directory",
+  "userQuery": "List the files and directories under docs in the repository."
+}
