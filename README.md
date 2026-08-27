@@ -1,6 +1,6 @@
 # DBBL Core Auth Service Architecture 🏦🔒
 
-Welcome to the **DBBL Core Authentication & OTP Engine** repository. This project demonstrates a secure, high-availability authentication flow designed for core enterprise banking applications and [...]
+Welcome to the **DBBL Core Authentication & OTP Engine** repository. This project demonstrates a secure, high-availability authentication flow designed for core enterprise banking applications and Mobile Financial Services (MFS).
 
 ## 🏗️ Architecture Overview
 
@@ -14,5 +14,3 @@ The authentication workflow utilizes a **Dual-Factor Authentication (MFA)** appr
                                                      [ DB Validation ]
                                                               │
 [ Access Token ] <──( Verify OTP )── [ Send SMS OTP ] <──────┤
-
-```
