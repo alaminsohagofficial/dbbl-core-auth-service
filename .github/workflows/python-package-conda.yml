@@ -25,7 +25,7 @@ jobs:
     - name: Install Test & Linting Tools
       shell: bash -el {0}
       run: |
-        conda install flake8 pytest
+        conda install -y flake8 pytest
 
     - name: Lint with flake8
       shell: bash -el {0}
