@@ -7,11 +7,12 @@ class UserCreate(BaseModel):
 
 class LoginRequest(BaseModel):
     employee_id: str
-    password: str
+    phone_number: str
+    pin: str
 
 class OTPVerifyRequest(BaseModel):
-    phone_number: str
-    otp_code: str = Field(..., min_length=4, max_length=6)
+    employee_id: str
+    otp: str = Field(..., min_length=4, max_length=6)
 
 class TokenResponse(BaseModel):
     access_token: str
