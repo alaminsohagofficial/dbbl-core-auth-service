@@ -1,113 +1,71 @@
-"""DBBL Core Auth Service module."""
+from fastapi import FastAPI, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from datetime import datetime, timedelta
 
-import os
-import secrets
-from datetime import datetime, timedelta, timezone
-from typing import Dict
+from database import engine, Base, get_db
+from models import User, OTPRecord
+from schemas import UserCreate, LoginRequest, OTPVerifyRequest, TokenResponse
+from services import hash_password, verify_password, generate_otp, create_access_token
 
-import jwt
-from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, Field
+Base.metadata.create_all(bind=engine)
 
-# Security Configuration
-SECRET_KEY = os.getenv("JWT_SECRET", "super-secret-dbbl-banking-key-change-in-prod")
-ALGORITHM = "HS256"
-TOKEN_EXPIRE_MINUTES = 15
+app = FastAPI(title="DBBL Core Auth Service", version="1.0.0")
 
-app = FastAPI(
-    title="DBBL Core Auth Service",
-    description="Core Auth & Dynamic OTP Engine for DBBL System Architecture",
-    version="1.0.0",
-)
-
-# In-memory store for OTPs (Replace with Redis/DB in production)
-otp_storage: Dict[str, dict] = {}
-
-
-class AuthRequest(BaseModel):
-    """Payload model for user credentials."""
-
-    employee_id: str = Field(..., example="EMP10948")
-    phone_number: str = Field(..., example="+8801700000000")
-    pin: str = Field(..., example="1234")
-
-
-class OTPVerifyRequest(BaseModel):
-    """Payload model for OTP verification."""
-
-    employee_id: str = Field(..., example="EMP10948")
-    otp: str = Field(..., example="803476")
-
-
-def create_access_token(data: dict) -> str:
-    """Generate signed JWT access token."""
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-
-@app.get("/", tags=["Health"])
-def health_check():
-    """Service health endpoint."""
-    return {"status": "ONLINE", "service": "DBBL Auth Engine"}
-
-
-@app.post("/api/v1/auth/login", tags=["Authentication"])
-def login(auth: AuthRequest):
-    """Authenticate credentials and dispatch a dynamic 6-digit OTP."""
-    # Placeholder credential verification
-    if auth.employee_id == "EMP10948" and auth.pin == "1234":
-        # Generate dynamic secure 6-digit OTP
-        generated_otp = f"{secrets.randbelow(1000000):06d}"
-
-        # Store OTP with a 3-minute expiration limit
-        otp_storage[auth.employee_id] = {
-            "otp": generated_otp,
-            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=3),
-        }
-
-        # In production, dispatch `generated_otp` via SMS Gateway here
-        return {
-            "status": "SUCCESS",
-            "message": f"OTP generated and sent to {auth.phone_number[-4:]}",
-            "next_step": "VERIFY_OTP",
-            "debug_otp": generated_otp,  # Remove debug field in live deployment
-        }
-
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Employee ID or PIN"
+@app.post("/api/v1/register", status_code=status.HTTP_201_CREATED)
+def register_user(user: UserCreate, db: Session = Depends(get_db)):
+    existing_user = db.query(User).filter((User.employee_id == user.employee_id) | (User.phone_number == user.phone_number)).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Employee ID or Phone Number already registered")
+    
+    new_user = User(
+        employee_id=user.employee_id,
+        phone_number=user.phone_number,
+        hashed_password=hash_password(user.password)
     )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return {"message": "User registered successfully", "employee_id": new_user.employee_id}
 
+@app.post("/api/v1/login")
+def login(credentials: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.employee_id == credentials.employee_id).first()
+    if not user or not verify_password(credentials.password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    
+    # Generate OTP
+    otp_code = generate_otp()
+    expires_at = datetime.utcnow() + timedelta(minutes=5)
+    
+    # Save OTP to database
+    otp_record = OTPRecord(phone_number=user.phone_number, otp_code=otp_code, expires_at=expires_at)
+    db.add(otp_record)
+    db.commit()
+    
+    # In production, integrate SMS Gateway API here to send `otp_code` to `user.phone_number`
+    
+    return {
+        "message": "OTP sent successfully to registered phone",
+        "phone_number": user.phone_number,
+        "debug_otp": otp_code  # Remove in pure production environment
+    }
 
-@app.post("/api/v1/auth/verify-otp", tags=["Authentication"])
-def verify_otp(payload: OTPVerifyRequest):
-    """Verify dynamic OTP token and issue JWT."""
-    record = otp_storage.get(payload.employee_id)
-
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No active OTP session found. Please request login again.",
-        )
-
-    # Check expiration
-    if datetime.now(timezone.utc) > record["expires_at"]:
-        del otp_storage[payload.employee_id]
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="OTP has expired"
-        )
-
-    # Validate code
-    if record["otp"] != payload.otp:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid OTP code"
-        )
-
-    # Clean up OTP after single-use validation
-    del otp_storage[payload.employee_id]
-
-    token_payload = {"sub": payload.employee_id, "role": "banking_user"}
-    token = create_access_token(token_payload)
-
-    return {"status": "AUTHENTICATED", "access_token": token, "token_type": "bearer"}
+@app.post("/api/v1/verify-otp", response_model=TokenResponse)
+def verify_otp(payload: OTPVerifyRequest, db: Session = Depends(get_db)):
+    otp_record = db.query(OTPRecord).filter(
+        OTPRecord.phone_number == payload.phone_number,
+        OTPRecord.otp_code == payload.otp_code,
+        OTPRecord.is_used == False
+    .order_by(OTPRecord.id.desc()).first()
+    )
+    
+    if not otp_record or otp_record.expires_at < datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired OTP")
+    
+    otp_record.is_used = True
+    db.commit()
+    
+    user = db.query(User).filter(User.phone_number == payload.phone_number).first()
+    access_token = create_access_token(data={"sub": user.employee_id})
+    
+    return {"access_token": access_token, "token_type": "bearer"}
