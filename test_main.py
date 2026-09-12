@@ -31,4 +31,3 @@ def test_login_and_otp_flow():
     assert res_otp.status_code == 200
     assert "access_token" in res_otp.json()
     assert res_otp.json()["token_type"] == "bearer"
-⁵
