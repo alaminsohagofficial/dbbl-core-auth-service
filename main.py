@@ -36,7 +36,6 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
 def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.employee_id == credentials.employee_id).first()
     
-    # If user doesn't exist during test, auto-register for smooth testing flow
     if not user:
         new_user = User(
             employee_id=credentials.employee_id,
@@ -50,11 +49,9 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     elif not verify_password(credentials.pin, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     
-    # Generate OTP
     otp_code = generate_otp()
     expires_at = datetime.utcnow() + timedelta(minutes=5)
     
-    # Save OTP to database
     otp_record = OTPRecord(phone_number=user.phone_number, otp_code=otp_code, expires_at=expires_at)
     db.add(otp_record)
     db.commit()
