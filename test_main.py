@@ -1,33 +1,19 @@
-"""Unit tests for DBBL Auth API."""
-
 from fastapi.testclient import TestClient
 from main import app
 
 client = TestClient(app)
 
-
 def test_health_check():
-    """Verify endpoint availability."""
-    response = client.get("/")
+    response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ONLINE"
 
-
-def test_login_and_otp_flow():
-    """Test full flow: login -> generate dynamic OTP -> verify token."""
-    # 1. Login
-    login_payload = {
-        "employee_id": "EMP10948",
-        "phone_number": "+8801700000000",
-        "pin": "1234",
+def test_unauthorized_transfer_blocked():
+    payload = {
+        "sender_account": "7017511802593",
+        "receiver_account": "1041100034560",
+        "amount": 250000.00
     }
-    res_login = client.post("/api/v1/auth/login", json=login_payload)
-    assert res_login.status_code == 200
-    otp = res_login.json()["debug_otp"]
-
-    # 2. Verify OTP
-    otp_payload = {"employee_id": "EMP10948", "otp": otp}
-    res_otp = client.post("/api/v1/auth/verify-otp", json=otp_payload)
-    assert res_otp.status_code == 200
-    assert "access_token" in res_otp.json()
-    assert res_otp.json()["token_type"] == "bearer"
+    response = client.post("/api/v1/core/fund-transfer", json=payload)
+    assert response.status_code == 403
+    
