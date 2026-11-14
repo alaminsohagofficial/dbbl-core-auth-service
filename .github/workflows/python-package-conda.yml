@@ -11,31 +11,31 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Setup Conda Environment
-      uses: conda-incubator/setup-miniconda@v3
-      with:
-        python-version: '3.10'
-        environment-file: environment.yml
-        activate-environment: test-env
-        auto-activate-base: false
+      - name: Setup Conda Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          python-version: '3.10'
+          environment-file: environment.yml
+          activate-environment: test-env
+          auto-activate-base: false
 
-    - name: Install Test & Linting Tools
-      shell: bash -el {0}
-      run: |
-        conda install -y flake8 pytest
+      - name: Install Test & Linting Tools
+        shell: bash -el {0}
+        run: |
+          conda install -y flake8 pytest
 
-    - name: Lint with flake8
-      shell: bash -el {0}
-      run: |
-        # Stop the build if there are Python syntax errors or undefined names
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-        # Exit-zero treats all errors as warnings
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      - name: Lint with flake8
+        shell: bash -el {0}
+        run: |
+          # stop the build if there are Python syntax errors or undefined names
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          # exit-zero treats all errors as warnings
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
-    - name: Test with pytest
-      shell: bash -el {0}
-      run: |
-        pytest
+      - name: Test with pytest
+        shell: bash -el {0}
+        run: |
+          pytest
