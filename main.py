@@ -1,25 +1,72 @@
-from pydantic import BaseModel
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
+from jose import jwt, JWTError
+from config import settings
+from database import engine, Base, get_db
+from schemas import (
+    CredentialVerifyRequest, OTPResponse, OTPVerifyRequest,
+    TokenResponse, FundTransferRequest, FundTransferResponse
+)
+from services import initiate_mfa_login, verify_otp_and_issue_token, execute_realtime_fund_transfer
 
-class TransactionRequest(BaseModel):
-    employee_id: str
-    recipient_account: str
-    amount: float
-    bank_name: str
+Base.metadata.create_all(bind=engine)
 
-@app.post("/api/v1/transaction/transfer")
-def process_realtime_transaction(payload: TransactionRequest, token: str = Depends(verify_otp), db: Session = Depends(get_db)):
-    """Process real-time fund transfer securely after authentication."""
-    # এখানে রিয়েল-টাইম ট্রানজ্যাকশন লজিক এবং ব্যাংক এপিআই কানেক্টিভিটি হ্যান্ডেল হবে
-    if payload.amount <= 0:
-        raise HTTPException(status_code=400, detail="Invalid transaction amount")
-    
-    # ট্রানজ্যাকশন সফল হলে লেজার বা ডেটাবেজে রেকর্ড সংরক্ষণ করা
-    return {
-        "status": "SUCCESS",
-        "transaction_id": "TXN" + datetime.utcnow().strftime("%Y%m%d%H%M%S"),
-        "recipient_account": payload.recipient_account,
-        "amount": payload.amount,
-        "bank": payload.bank_name,
-        "timestamp": datetime.utcnow()
-    }
+app = FastAPI(
+    title="DBBL Core Auth & Real-Time Fund Transfer Service",
+    description="Dual-Factor Authentication (MFA), OTP Engine & Core Settlement API",
+    version="2.0.0"
+)
+
+security = HTTPBearer()
+
+def get_current_employee(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        employee_id: str = payload.get("sub")
+        if not employee_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+        return employee_id
+    except JWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token invalid or expired")
+
+@app.get("/health")
+def health_check():
+    return {"status": "ONLINE", "service": "DBBL Core Auth & Settlement Engine"}
+
+@app.post("/api/v1/auth/verify-credentials", response_model=OTPResponse)
+def verify_credentials(req: CredentialVerifyRequest, db: Session = Depends(get_db)):
+    otp_record = initiate_mfa_login(db, req.employee_id, req.phone_number, req.password)
+    return OTPResponse(
+        status="OTP_SENT",
+        message="Dynamic OTP dispatched to registered mobile number",
+        employee_id=otp_record.employee_id,
+        expires_in_seconds=settings.OTP_EXPIRE_SECONDS
+    )
+
+@app.post("/api/v1/auth/verify-otp", response_model=TokenResponse)
+def verify_otp(req: OTPVerifyRequest, db: Session = Depends(get_db)):
+    token = verify_otp_and_issue_token(db, req.employee_id, req.otp_code)
+    return TokenResponse(
+        access_token=token,
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    )
+
+@app.post("/api/v1/core/fund-transfer", response_model=FundTransferResponse)
+def realtime_fund_transfer(
+    req: FundTransferRequest,
+    db: Session = Depends(get_db),
+    employee_id: str = Depends(get_current_employee)
+):
+    txn = execute_realtime_fund_transfer(db, req, initiated_by=employee_id)
+    return FundTransferResponse(
+        txn_id=txn.txn_id,
+        sender_account=txn.sender_account,
+        receiver_account=txn.receiver_account,
+        amount=txn.amount,
+        channel=txn.channel,
+        status=txn.status,
+        timestamp=txn.created_at
+    )
     
