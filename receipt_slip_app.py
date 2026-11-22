@@ -11,7 +11,7 @@ import streamlit as st
 
 st.set_page_config(page_title="DBBL Agent Banking Slip & SMS", layout="wide")
 
-ACCOUNTS_FILE = "accounts_db.json"
+ACCOUNTS_FILE = os.getenv("DBBL_ACCOUNTS_FILE", "accounts_db.json")
 
 DEFAULT_ACCOUNTS = {
     "7017511802593": {
@@ -88,7 +88,6 @@ def format_exact_sms(
     fee_val: float,
     net_bal: float,
 ) -> str:
-    """আপনার দেখানো হুবহু SMS ফরম্যাট"""
     amt_str = f"{int(amount_val)}" if float(amount_val).is_integer() else f"{amount_val:.2f}"
     return (
         f"Cash Deposit to A/C {to_account} with TxnAmount: {amt_str}, "
@@ -99,6 +98,10 @@ def format_exact_sms(
 def send_sms_notification(
     phone: str, message: str, api_url: str = "", api_key: str = "", sender_id: str = ""
 ) -> tuple[bool, str]:
+    api_url = api_url or os.getenv("SMS_API_URL", "")
+    api_key = api_key or os.getenv("SMS_API_KEY", "")
+    sender_id = sender_id or os.getenv("SMS_SENDER_ID", "")
+
     if api_url and api_key:
         try:
             payload = {
@@ -178,7 +181,6 @@ def build_exact_slip_image(
     mobile_no: str = "01719732134",
     outlet_address: str = "ALAMDANGA, CHUADANGA - 501101001",
 ) -> Image.Image:
-    """ছবির স্লিপটির মতো হুবহু ১৫ লাইনের রসিদ তৈরি করে"""
     width, height = 900, 1260
     bg_color = (242, 244, 247)
     text_color = (52, 54, 58)
@@ -187,7 +189,6 @@ def build_exact_slip_image(
     img = Image.new("RGB", (width, height), bg_color)
     draw = ImageDraw.Draw(img)
 
-    # সূক্ষ্ম কাগজের টেক্সচার
     rng = random.Random(int(txn_id))
     for _ in range(1500):
         nx = rng.randint(0, width - 1)
@@ -204,12 +205,10 @@ def build_exact_slip_image(
     font_sig = get_font(21, bold=True)
     font_footer = get_font(19, bold=True)
 
-    # DBBL লোগো মার্ক
     logo_x, logo_y = 222, 66
     draw.arc([logo_x, logo_y, logo_x + 25, logo_y + 25], start=130, end=330, fill=(22, 120, 75), width=4)
     draw.arc([logo_x + 8, logo_y + 4, logo_x + 33, logo_y + 29], start=130, end=330, fill=(210, 45, 55), width=4)
 
-    # হেডার
     draw_centered_text(draw, 65, "DUTCH-BANGLA BANK", font_brand, text_color, width)
     draw_centered_text(draw, 98, "AGENT BANKING", font_sub_brand, muted_color, width)
 
@@ -218,8 +217,6 @@ def build_exact_slip_image(
 
     formatted_amount = f"{amount_val:,.1f}"
     amount_in_word = amount_to_words_bdt(amount_val)
-
-    # ছবির সাথে মিলিয়ে বোল্ড ভ্যালু ও রেগুলার ভ্যালুর বিন্যাস
     bold_value_labels = {"Outlet Name", "Outlet Code", "Transaction Type"}
 
     rows = [
@@ -253,7 +250,6 @@ def build_exact_slip_image(
         draw.text((val_x, y), str(value), fill=text_color, font=val_font)
         y += line_gap
 
-    # স্বাক্ষর ও ফুটার
     sig_y = 1040
     draw.text((92, sig_y), "Teller Signature", fill=text_color, font=font_sig)
     draw.text((488, sig_y), "Customer Signature", fill=text_color, font=font_sig)
@@ -271,16 +267,14 @@ def build_exact_slip_image(
 
 
 def build_receipt_pdf(receipt_img: Image.Image) -> bytes:
-    tmp_img_path = "_temp_slip_for_pdf.png"
-    receipt_img.save(tmp_img_path, format="PNG")
-    try:
-        pdf = FPDF(orientation="P", unit="mm", format="A4")
-        pdf.add_page()
-        pdf.image(tmp_img_path, x=30, y=15, w=150)
-        return bytes(pdf.output())
-    finally:
-        if os.path.exists(tmp_img_path):
-            os.remove(tmp_img_path)
+    img_buf = io.BytesIO()
+    receipt_img.save(img_buf, format="PNG")
+    img_buf.seek(0)
+
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.add_page()
+    pdf.image(img_buf, x=30, y=15, w=150)
+    return bytes(pdf.output())
 
 
 # ---------------- UI ----------------
@@ -337,10 +331,10 @@ with col_left:
 
     send_sms_enabled = st.checkbox("কনফার্ম করলে নিবন্ধিত ফোন নম্বরে SMS পাঠান", value=True)
 
-    with st.expander("SMS Gateway সেটিংস (ঐচ্ছিক - লাইভ SMS পাঠাতে চাইলে)"):
-        sms_api_url = st.text_input("SMS API Endpoint URL", placeholder="https://bulksmsbd.net/api/smsapi")
-        sms_api_key = st.text_input("SMS API Key", type="password")
-        sms_sender_id = st.text_input("Sender ID", placeholder="8809617...")
+    with st.expander("SMS Gateway সেটিংস (ঐচ্ছিক)"):
+        sms_api_url = st.text_input("SMS API Endpoint URL", value=os.getenv("SMS_API_URL", ""))
+        sms_api_key = st.text_input("SMS API Key", value=os.getenv("SMS_API_KEY", ""), type="password")
+        sms_sender_id = st.text_input("Sender ID", value=os.getenv("SMS_SENDER_ID", ""))
 
     with st.expander("অতিরিক্ত স্লিপ তথ্য (ঐচ্ছিক)"):
         outlet_name = st.text_input("Outlet Name", value="DESH PHARMACY")
@@ -452,4 +446,3 @@ with col_right:
             )
     else:
         st.info("বাম পাশ থেকে তথ্য দিয়ে **কনফার্ম করুন** বাটনে ক্লিক করুন।")
-          
