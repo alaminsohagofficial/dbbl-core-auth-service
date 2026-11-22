@@ -1,7 +1,6 @@
-import random
-import secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import secrets
 from fastapi import HTTPException, status
 from jose import jwt
 from passlib.context import CryptContext
@@ -26,10 +25,6 @@ def generate_otp_code() -> str:
     return str(secrets.randbelow(900000) + 100000)
 
 
-def generate_txn_id() -> str:
-    return str(secrets.randbelow(900000000) + 100000000)
-
-
 def format_deposit_sms(
     receiver_account: str,
     amount: Decimal,
@@ -50,9 +45,7 @@ def send_sms_otp(phone_number: str, otp_code: str) -> bool:
 
 
 def send_transaction_sms(phone_number: str | None, message: str) -> bool:
-    if not phone_number:
-        return False
-
+    target_phone = phone_number or getattr(settings, "DEFAULT_ALERT_PHONE", "01719732134")
     api_url = getattr(settings, "SMS_API_URL", None)
     api_key = getattr(settings, "SMS_API_KEY", None)
     sender_id = getattr(settings, "SMS_SENDER_ID", "")
@@ -64,7 +57,7 @@ def send_transaction_sms(phone_number: str | None, message: str) -> bool:
                 data={
                     "api_key": api_key,
                     "senderid": sender_id,
-                    "number": phone_number,
+                    "number": target_phone,
                     "message": message,
                 },
                 timeout=10,
@@ -74,7 +67,7 @@ def send_transaction_sms(phone_number: str | None, message: str) -> bool:
             print(f"[DBBL SMS GATEWAY ERROR] {exc}")
             return False
 
-    print(f"[DBBL SMS GATEWAY] To {phone_number}: {message}")
+    print(f"[DBBL SMS GATEWAY] To {target_phone}: {message}")
     return True
 
 
@@ -201,19 +194,12 @@ def execute_realtime_fund_transfer(
     sender.balance = new_sender_balance
     receiver.balance = new_receiver_balance
 
-    txn_id = generate_txn_id()
-    note_with_txn = (
-        f"{payload.reference_note} | TxnID: {txn_id}"
-        if payload.reference_note
-        else f"TxnID: {txn_id}"
-    )
-
     ledger_entry = FundTransferLedger(
         sender_account=sender.account_number,
         receiver_account=receiver.account_number,
         amount=payload.amount,
         channel=payload.channel,
-        reference_note=note_with_txn,
+        reference_note=payload.reference_note,
         initiated_by=initiated_by,
         status="SETTLED",
     )
@@ -221,17 +207,20 @@ def execute_realtime_fund_transfer(
     db.commit()
     db.refresh(ledger_entry)
 
-    receiver_phone = getattr(receiver, "phone_number", None) or getattr(
-        receiver, "mobile_number", None
+    initiator_user = (
+        db.query(EmployeeUser)
+        .filter(EmployeeUser.employee_id == initiated_by)
+        .first()
     )
+    alert_phone = initiator_user.phone_number if initiator_user else None
+
     sms_msg = format_deposit_sms(
         receiver_account=receiver.account_number,
         amount=payload.amount,
-        txn_id=txn_id,
+        txn_id=ledger_entry.txn_id,
         fee_amount=fee_amount,
         net_balance=new_receiver_balance,
     )
-    send_transaction_sms(receiver_phone, sms_msg)
+    send_transaction_sms(alert_phone, sms_msg)
 
     return ledger_entry
-    
