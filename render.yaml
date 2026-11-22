@@ -1,0 +1,35 @@
+databases:
+  - name: dbbl-core-db
+    databaseName: dbbl_core_db
+    user: dbbl_admin
+    plan: free
+    region: oregon
+
+services:
+  - type: web
+    name: dbbl-core-auth-service
+    runtime: docker
+    region: oregon
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_NAME
+        value: DBBL Core Auth & Fund Transfer Service
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dbbl-core-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: OTP_EXPIRE_SECONDS
+        value: "180"
+      - key: SMS_GATEWAY_URL
+        value: https://sms-gateway.internal.bank/api/v1/send
+      - key: SMS_API_KEY
+        sync: false
