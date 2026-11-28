@@ -19,6 +19,17 @@ class NpsbTransferRequest(BaseModel):
     charge: float = Field(default=10.00, ge=0, description="NPSB transaction charge")
 
 
+class UtilityPaymentRequest(BaseModel):
+    """Schema for Mobile Recharge, Electricity Bill & Other Facilities."""
+    date: str = Field(default="28-NOV-26", description="Transaction date in DD-MMM-YY")
+    ref: str = Field(..., min_length=3, description="Transaction reference / Memo ID")
+    service_type: str = Field(..., description="MOBILE_RECHARGE | ELECTRICITY_BILL | MFS_WALLET | OTHER_FACILITY")
+    provider_name: str = Field(..., description="Operator / Utility / Wallet name (e.g., Grameenphone, Palli Bidyut, bKash)")
+    consumer_number: str = Field(..., description="Mobile number, Meter/Bill Account No, or Wallet ID")
+    amount: float = Field(..., gt=0, description="Payment amount in BDT")
+    fee: float = Field(default=0.0, ge=0, description="Service charge or VAT if applicable")
+
+
 class StatementTxnOut(BaseModel):
     """Schema for a single DBBL statement entry."""
     date: str
