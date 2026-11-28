@@ -4,7 +4,7 @@ Business Logic for Real-Time Synchronization between DBBL Statement & BRAC Accou
 Repository: alaminsohagofficial
 """
 from typing import Dict, Any
-from schemas import NpsbTransferRequest
+from schemas import NpsbTransferRequest, UtilityPaymentRequest
 
 # In-memory synchronized ledger initialized for 28-NOV-26
 LEDGER_STATE: Dict[str, Any] = {
@@ -161,5 +161,41 @@ def record_npsb_transfer(payload: NpsbTransferRequest) -> Dict[str, Any]:
 
     return get_full_sync_state(
         message=f"Synced transfer {payload.ref} (+{payload.amount:,.2f} BDT) across DBBL & BRAC."
+    )
+
+
+def record_utility_payment(payload: UtilityPaymentRequest) -> Dict[str, Any]:
+    """Record Mobile Recharge, Electricity Bill, or Other Facilities in DBBL ledger."""
+    service_labels = {
+        "MOBILE_RECHARGE": "MOBILE RECHARGE",
+        "ELECTRICITY_BILL": "ELECTRICITY BILL",
+        "MFS_WALLET": "WALLET TRANSFER",
+        "OTHER_FACILITY": "UTILITY / FACILITY",
+    }
+    label = service_labels.get(payload.service_type, payload.service_type)
+
+    LEDGER_STATE["transactions"].append(
+        {
+            "date": payload.date,
+            "ref": payload.ref,
+            "desc": f"{label} - {payload.provider_name} ({payload.consumer_number})",
+            "debit": round(payload.amount, 2),
+            "credit": 0.0,
+        }
+    )
+
+    if payload.fee > 0:
+        LEDGER_STATE["transactions"].append(
+            {
+                "date": payload.date,
+                "ref": payload.ref,
+                "desc": f"{label} SERVICE CHARGE / VAT",
+                "debit": round(payload.fee, 2),
+                "credit": 0.0,
+            }
+        )
+
+    return get_full_sync_state(
+        message=f"{label} ({payload.provider_name}: {payload.consumer_number}) BDT {payload.amount:,.2f} recorded."
     )
 ```
