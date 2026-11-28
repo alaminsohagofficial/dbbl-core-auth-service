@@ -8,8 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 import os
 
-from schemas import NpsbTransferRequest, SyncStateResponse
-from services import get_full_sync_state, record_npsb_transfer
+from schemas import NpsbTransferRequest, UtilityPaymentRequest, SyncStateResponse
+from services import get_full_sync_state, record_npsb_transfer, record_utility_payment
 
 app = FastAPI(
     title="DBBL & BRAC Real-Time Statement Sync API",
@@ -52,6 +52,15 @@ def create_synced_transfer(payload: NpsbTransferRequest):
     """Record a new NPSB transfer and synchronize DBBL + BRAC balances."""
     try:
         return record_npsb_transfer(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/sync/utility", response_model=SyncStateResponse)
+def create_utility_payment(payload: UtilityPaymentRequest):
+    """Record Mobile Recharge, Electricity Bill, or Other Facilities."""
+    try:
+        return record_utility_payment(payload)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 ```
