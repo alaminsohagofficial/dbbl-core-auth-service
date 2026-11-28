@@ -1,46 +1,49 @@
-from datetime import datetime
-from decimal import Decimal
-from typing import Optional
+```python
+"""
+Pydantic Schemas for DBBL Statement, BRAC Bank Sync & NPSB Transaction Memo
+Repository: alaminsohagofficial
+"""
 from pydantic import BaseModel, Field
+from typing import List, Optional
 
 
-class CredentialVerifyRequest(BaseModel):
-    employee_id: str = Field(..., examples=["EMP-10924"])
-    phone_number: str = Field(..., examples=["+8801719732134"])
-    password: str = Field(..., min_length=6)
+class NpsbTransferRequest(BaseModel):
+    """Schema for incoming NPSB transfer & statement sync request."""
+    date: str = Field(default="28-NOV-26", description="Statement date in DD-MMM-YY")
+    ref: str = Field(..., min_length=3, description="Transaction reference / Memo ID")
+    receiver_name: str = Field(..., description="Receiver account title")
+    receiver_bank: str = Field(default="BRAC BANK LTD.", description="Receiver bank name")
+    receiver_branch: str = Field(default="CHUADANGA", description="Receiver branch")
+    receiver_account: str = Field(..., description="Receiver account number")
+    amount: float = Field(..., gt=0, description="Transfer amount in BDT")
+    charge: float = Field(default=10.00, ge=0, description="NPSB transaction charge")
 
 
-class OTPResponse(BaseModel):
-    status: str
+class StatementTxnOut(BaseModel):
+    """Schema for a single DBBL statement entry."""
+    date: str
+    ref: str
+    desc: str
+    debit: float
+    credit: float
+
+
+class BracEntryOut(BaseModel):
+    """Schema for a single BRAC Bank mini statement entry."""
+    date: str
+    particulars: str
+    ref: str
+    amount: float
+    type: str
+
+
+class SyncStateResponse(BaseModel):
+    """Full synchronized response across DBBL Statement, BRAC Account & Memo."""
+    success: bool = True
     message: str
-    employee_id: str
-    expires_in_seconds: int
-
-
-class OTPVerifyRequest(BaseModel):
-    employee_id: str
-    otp_code: str = Field(..., min_length=6, max_length=6)
-
-
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    expires_in: int
-
-
-class FundTransferRequest(BaseModel):
-    sender_account: str = Field(..., examples=["7017511802593"])
-    receiver_account: str = Field(..., examples=["1041100034560"])
-    amount: Decimal = Field(..., gt=0)
-    channel: str = Field(default="NEXUSPAY_CORE")
-    reference_note: Optional[str] = Field(default="DEAL002905 Settlement")
-
-
-class FundTransferResponse(BaseModel):
-    txn_id: str
-    sender_account: str
-    receiver_account: str
-    amount: Decimal
-    channel: str
-    status: str
-    timestamp: datetime
+    dbbl_closing_balance: float
+    brac_account: str
+    brac_balance: float
+    transactions: List[StatementTxnOut]
+    brac_entries: List[BracEntryOut]
+```
