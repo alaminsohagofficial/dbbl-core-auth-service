@@ -1,226 +1,165 @@
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
-import secrets
-from fastapi import HTTPException, status
-from jose import jwt
-from passlib.context import CryptContext
-import requests
-from sqlalchemy.orm import Session
-from config import settings
-from models import CoreAccount, EmployeeUser, FundTransferLedger, OTPRecord
-from schemas import FundTransferRequest
+```python
+"""
+Business Logic for Real-Time Synchronization between DBBL Statement & BRAC Account
+Repository: alaminsohagofficial
+"""
+from typing import Dict, Any
+from schemas import NpsbTransferRequest
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# In-memory synchronized ledger initialized for 28-NOV-26
+LEDGER_STATE: Dict[str, Any] = {
+    "transactions": [
+        {
+            "date": "27-OCT-26",
+            "ref": "100NXN1263008637",
+            "desc": "OPENING / PRIOR BALANCE REFERENCE",
+            "debit": 0.0,
+            "credit": 42587.38,
+        },
+        {
+            "date": "17-NOV-26",
+            "ref": "531833040",
+            "desc": "CASH DEPOSIT AT DESH PHARMACY (B51009)",
+            "debit": 0.0,
+            "credit": 350000.00,
+        },
+        {
+            "date": "23-NOV-26",
+            "ref": "100NXN1263270912",
+            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.)",
+            "debit": 300000.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "23-NOV-26",
+            "ref": "100NXN1263270912",
+            "desc": "NPSB FT CHARGE",
+            "debit": 10.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "25-NOV-26",
+            "ref": "100NXN1263290500",
+            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.)",
+            "debit": 50000.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "25-NOV-26",
+            "ref": "100NXN1263290500",
+            "desc": "NPSB FT CHARGE",
+            "debit": 10.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "28-NOV-26",
+            "ref": "LID0228202601",
+            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.) - DEFICIT CLEARANCE",
+            "debit": 46426.06,
+            "credit": 0.0,
+        },
+        {
+            "date": "28-NOV-26",
+            "ref": "LID0228202601",
+            "desc": "NPSB FT CHARGE",
+            "debit": 10.00,
+            "credit": 0.0,
+        },
+    ],
+    "brac_account": "2071024810001",
+    "brac_balance": 0.00,
+    "brac_entries": [
+        {
+            "date": "28-NOV-26",
+            "particulars": "CRTR/DUTCH-BANGLA BANK NPSB (DEFICIT CLEARANCE)",
+            "ref": "LID0228202601",
+            "amount": 46426.06,
+            "type": "credit",
+        },
+        {
+            "date": "27-NOV-26",
+            "particulars": "CRTR/DUTCH-BANGLA BANK LTD. DHAK/",
+            "ref": "INIT-27NOV-1",
+            "amount": 10.00,
+            "type": "credit",
+        },
+        {
+            "date": "25-NOV-26",
+            "particulars": "Loan Recovery For -6071024810001",
+            "ref": "INIT-25NOV-2",
+            "amount": -2051.59,
+            "type": "debit",
+        },
+        {
+            "date": "23-NOV-26",
+            "particulars": "CRTR/DUTCH-BANGLA BANK LTD. DHAK/",
+            "ref": "INIT-23NOV-3",
+            "amount": 100.00,
+            "type": "credit",
+        },
+    ],
+}
 
 
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+def compute_dbbl_closing() -> float:
+    """Calculate current DBBL closing balance from ledger entries."""
+    running = 0.0
+    for tx in LEDGER_STATE["transactions"]:
+        running = round(running + float(tx["credit"]) - float(tx["debit"]), 2)
+    return running
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+def get_full_sync_state(message: str = "Synchronized state loaded.") -> Dict[str, Any]:
+    """Return complete synchronized state for frontend rendering."""
+    return {
+        "success": True,
+        "message": message,
+        "dbbl_closing_balance": compute_dbbl_closing(),
+        "brac_account": LEDGER_STATE["brac_account"],
+        "brac_balance": LEDGER_STATE["brac_balance"],
+        "transactions": LEDGER_STATE["transactions"],
+        "brac_entries": LEDGER_STATE["brac_entries"],
+    }
 
 
-def generate_otp_code() -> str:
-    return str(secrets.randbelow(900000) + 100000)
-
-
-def format_deposit_sms(
-    receiver_account: str,
-    amount: Decimal,
-    txn_id: str,
-    fee_amount: Decimal,
-    net_balance: Decimal,
-) -> str:
-    amt_str = str(int(amount)) if amount == amount.to_integral_value() else f"{amount:.2f}"
-    return (
-        f"Cash Deposit to A/C {receiver_account} with TxnAmount: {amt_str}, "
-        f"TxnID: {txn_id}, FeeAmount: {fee_amount:.1f}, NetBal: {net_balance:.2f}."
+def record_npsb_transfer(payload: NpsbTransferRequest) -> Dict[str, Any]:
+    """Append DBBL debit + charge and credit BRAC account in one atomic step."""
+    LEDGER_STATE["transactions"].append(
+        {
+            "date": payload.date,
+            "ref": payload.ref,
+            "desc": f"NPSB FT TO {payload.receiver_account} ({payload.receiver_bank})",
+            "debit": round(payload.amount, 2),
+            "credit": 0.0,
+        }
     )
 
-
-def send_sms_otp(phone_number: str, otp_code: str) -> bool:
-    print(f"[DBBL SMS GATEWAY] Sending OTP {otp_code} to {phone_number}")
-    return True
-
-
-def send_transaction_sms(phone_number: str | None, message: str) -> bool:
-    target_phone = phone_number or getattr(settings, "DEFAULT_ALERT_PHONE", "01719732134")
-    api_url = getattr(settings, "SMS_API_URL", None)
-    api_key = getattr(settings, "SMS_API_KEY", None)
-    sender_id = getattr(settings, "SMS_SENDER_ID", "")
-
-    if api_url and api_key:
-        try:
-            resp = requests.post(
-                api_url,
-                data={
-                    "api_key": api_key,
-                    "senderid": sender_id,
-                    "number": target_phone,
-                    "message": message,
-                },
-                timeout=10,
-            )
-            return resp.status_code == 200
-        except Exception as exc:
-            print(f"[DBBL SMS GATEWAY ERROR] {exc}")
-            return False
-
-    print(f"[DBBL SMS GATEWAY] To {target_phone}: {message}")
-    return True
-
-
-def initiate_mfa_login(
-    db: Session, employee_id: str, phone_number: str, password: str
-) -> OTPRecord:
-    user = (
-        db.query(EmployeeUser)
-        .filter(
-            EmployeeUser.employee_id == employee_id.strip(),
-            EmployeeUser.phone_number == phone_number.strip(),
-            EmployeeUser.is_active.is_(True),
+    if payload.charge > 0:
+        LEDGER_STATE["transactions"].append(
+            {
+                "date": payload.date,
+                "ref": payload.ref,
+                "desc": "NPSB FT CHARGE",
+                "debit": round(payload.charge, 2),
+                "credit": 0.0,
+            }
         )
-        .first()
+
+    LEDGER_STATE["brac_balance"] = round(
+        float(LEDGER_STATE["brac_balance"]) + float(payload.amount), 2
+    )
+    LEDGER_STATE["brac_entries"].insert(
+        0,
+        {
+            "date": payload.date,
+            "particulars": f"CRTR/DUTCH-BANGLA BANK NPSB ({payload.receiver_name})",
+            "ref": payload.ref,
+            "amount": round(payload.amount, 2),
+            "type": "credit",
+        },
     )
 
-    if not user or not verify_password(password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Employee ID, Phone Number, or Credentials",
-        )
-
-    otp_code = generate_otp_code()
-    expires_at = datetime.now(timezone.utc) + timedelta(
-        seconds=settings.OTP_EXPIRE_SECONDS
+    return get_full_sync_state(
+        message=f"Synced transfer {payload.ref} (+{payload.amount:,.2f} BDT) across DBBL & BRAC."
     )
-
-    otp_record = OTPRecord(
-        employee_id=user.employee_id,
-        otp_code=otp_code,
-        expires_at=expires_at,
-    )
-    db.add(otp_record)
-    db.commit()
-    db.refresh(otp_record)
-
-    send_sms_otp(user.phone_number, otp_code)
-    return otp_record
-
-
-def verify_otp_and_issue_token(db: Session, employee_id: str, otp_code: str) -> str:
-    record = (
-        db.query(OTPRecord)
-        .filter(
-            OTPRecord.employee_id == employee_id.strip(),
-            OTPRecord.otp_code == otp_code.strip(),
-            OTPRecord.is_verified.is_(False),
-        )
-        .order_by(OTPRecord.created_at.desc())
-        .first()
-    )
-
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid OTP code"
-        )
-
-    now_utc = datetime.now(timezone.utc)
-    record_expiry = (
-        record.expires_at
-        if record.expires_at.tzinfo
-        else record.expires_at.replace(tzinfo=timezone.utc)
-    )
-
-    if now_utc > record_expiry:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="OTP has expired"
-        )
-
-    record.is_verified = True
-    db.commit()
-    db.refresh(record)
-
-    expire = now_utc + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    payload = {"sub": employee_id, "exp": expire, "scope": "core:banking:transfer"}
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-
-
-def execute_realtime_fund_transfer(
-    db: Session, payload: FundTransferRequest, initiated_by: str
-) -> FundTransferLedger:
-    if payload.sender_account == payload.receiver_account:
-        raise HTTPException(
-            status_code=400, detail="Sender and receiver accounts must differ"
-        )
-
-    if payload.amount <= Decimal("0"):
-        raise HTTPException(
-            status_code=400, detail="Transfer amount must be greater than zero"
-        )
-
-    ordered_accounts = sorted([payload.sender_account, payload.receiver_account])
-    locked_accounts: dict[str, CoreAccount] = {}
-
-    for acc_no in ordered_accounts:
-        acc = (
-            db.query(CoreAccount)
-            .filter(CoreAccount.account_number == acc_no)
-            .with_for_update()
-            .first()
-        )
-        if not acc:
-            raise HTTPException(status_code=404, detail="Core account not found")
-        locked_accounts[acc_no] = acc
-
-    sender = locked_accounts[payload.sender_account]
-    receiver = locked_accounts[payload.receiver_account]
-
-    if sender.status != "ACTIVE" or receiver.status != "ACTIVE":
-        raise HTTPException(
-            status_code=403, detail="One or more accounts are inactive"
-        )
-
-    sender_balance = Decimal(str(sender.balance))
-    receiver_balance = Decimal(str(receiver.balance))
-
-    if sender_balance < payload.amount:
-        raise HTTPException(status_code=400, detail="Insufficient account balance")
-
-    fee_amount = Decimal("0.0")
-    new_sender_balance = sender_balance - payload.amount
-    new_receiver_balance = receiver_balance + payload.amount
-
-    sender.balance = new_sender_balance
-    receiver.balance = new_receiver_balance
-
-    ledger_entry = FundTransferLedger(
-        sender_account=sender.account_number,
-        receiver_account=receiver.account_number,
-        amount=payload.amount,
-        channel=payload.channel,
-        reference_note=payload.reference_note,
-        initiated_by=initiated_by,
-        status="SETTLED",
-    )
-    db.add(ledger_entry)
-    db.commit()
-    db.refresh(ledger_entry)
-
-    initiator_user = (
-        db.query(EmployeeUser)
-        .filter(EmployeeUser.employee_id == initiated_by)
-        .first()
-    )
-    alert_phone = initiator_user.phone_number if initiator_user else None
-
-    sms_msg = format_deposit_sms(
-        receiver_account=receiver.account_number,
-        amount=payload.amount,
-        txn_id=ledger_entry.txn_id,
-        fee_amount=fee_amount,
-        net_balance=new_receiver_balance,
-    )
-    send_transaction_sms(alert_phone, sms_msg)
-
-    return ledger_entry
+```
