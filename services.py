@@ -132,19 +132,38 @@ def get_full_sync_state(message: str = "Synchronized state loaded.") -> Dict[str
     }
 
 
+def _has_duplicate_entry(ref: str, desc_prefix: str, amount: float) -> bool:
+    """Check if an identical debit entry with the same reference already exists."""
+    target_amt = round(float(amount), 2)
+    for tx in LEDGER_STATE["transactions"]:
+        if (
+            str(tx.get("ref", "")).strip() == str(ref).strip()
+            and str(tx.get("desc", "")).startswith(desc_prefix)
+            and round(float(tx.get("debit", 0.0)), 2) == target_amt
+        ):
+            return True
+    return False
+
+
 def record_npsb_transfer(payload: NpsbTransferRequest) -> Dict[str, Any]:
     """Append DBBL debit + charge and credit BRAC account in one atomic step."""
+    main_desc = f"NPSB FT TO {payload.receiver_account} ({payload.receiver_bank})"
+    if _has_duplicate_entry(payload.ref, main_desc, payload.amount):
+        return get_full_sync_state(
+            message=f"Duplicate skipped: transfer {payload.ref} already recorded."
+        )
+
     LEDGER_STATE["transactions"].append(
         {
             "date": payload.date,
             "ref": payload.ref,
-            "desc": f"NPSB FT TO {payload.receiver_account} ({payload.receiver_bank})",
+            "desc": f"{main_desc} - {payload.receiver_name}",
             "debit": round(payload.amount, 2),
             "credit": 0.0,
         }
     )
 
-    if payload.charge > 0:
+    if payload.charge > 0 and not _has_duplicate_entry(payload.ref, "NPSB FT CHARGE", payload.charge):
         LEDGER_STATE["transactions"].append(
             {
                 "date": payload.date,
@@ -183,23 +202,30 @@ def record_utility_payment(payload: UtilityPaymentRequest) -> Dict[str, Any]:
         "OTHER_FACILITY": "UTILITY / FACILITY",
     }
     label = service_labels.get(payload.service_type, payload.service_type)
+    main_desc = f"{label} - {payload.provider_name} ({payload.consumer_number})"
+
+    if _has_duplicate_entry(payload.ref, main_desc, payload.amount):
+        return get_full_sync_state(
+            message=f"Duplicate skipped: {label} ({payload.ref}) already recorded."
+        )
 
     LEDGER_STATE["transactions"].append(
         {
             "date": payload.date,
             "ref": payload.ref,
-            "desc": f"{label} - {payload.provider_name} ({payload.consumer_number})",
+            "desc": main_desc,
             "debit": round(payload.amount, 2),
             "credit": 0.0,
         }
     )
 
-    if payload.fee > 0:
+    charge_desc = f"{label} SERVICE CHARGE / VAT"
+    if payload.fee > 0 and not _has_duplicate_entry(payload.ref, charge_desc, payload.fee):
         LEDGER_STATE["transactions"].append(
             {
                 "date": payload.date,
                 "ref": payload.ref,
-                "desc": f"{label} SERVICE CHARGE / VAT",
+                "desc": charge_desc,
                 "debit": round(payload.fee, 2),
                 "credit": 0.0,
             }
