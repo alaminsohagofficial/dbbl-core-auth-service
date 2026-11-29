@@ -1,12 +1,8 @@
 ```python
-"""
-Business Logic for Real-Time Synchronization between DBBL Statement & BRAC Account
-Repository: alaminsohagofficial
-"""
 from typing import Dict, Any
 from schemas import NpsbTransferRequest, UtilityPaymentRequest
 
-# In-memory synchronized ledger initialized for 28-NOV-26
+# In-memory synchronized ledger initialized with verified 29-NOV-26 figures
 LEDGER_STATE: Dict[str, Any] = {
     "transactions": [
         {
@@ -24,57 +20,78 @@ LEDGER_STATE: Dict[str, Any] = {
             "credit": 350000.00,
         },
         {
-            "date": "23-NOV-26",
-            "ref": "100NXN1263270912",
-            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.)",
-            "debit": 300000.00,
-            "credit": 0.0,
-        },
-        {
-            "date": "23-NOV-26",
-            "ref": "100NXN1263270912",
-            "desc": "NPSB FT CHARGE",
-            "debit": 10.00,
-            "credit": 0.0,
-        },
-        {
-            "date": "25-NOV-26",
-            "ref": "100NXN1263290500",
-            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.)",
+            "date": "29-NOV-26",
+            "ref": "LID02291826312",
+            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.) - SOHAG MISTANNO VANDE",
             "debit": 50000.00,
             "credit": 0.0,
         },
         {
-            "date": "25-NOV-26",
-            "ref": "100NXN1263290500",
+            "date": "29-NOV-26",
+            "ref": "LID02291826312",
             "desc": "NPSB FT CHARGE",
             "debit": 10.00,
             "credit": 0.0,
         },
         {
-            "date": "28-NOV-26",
-            "ref": "LID0228202601",
-            "desc": "NPSB FT TO 2071024810001 (BRAC BANK LTD.) - DEFICIT CLEARANCE",
-            "debit": 46426.06,
+            "date": "29-NOV-26",
+            "ref": "LID0924507297",
+            "desc": "ELECTRICITY BILL - Palli Bidyut (103010325247) [BREB: 1470638177]",
+            "debit": 5272.00,
             "credit": 0.0,
         },
         {
-            "date": "28-NOV-26",
-            "ref": "LID0228202601",
-            "desc": "NPSB FT CHARGE",
-            "debit": 10.00,
+            "date": "29-NOV-26",
+            "ref": "LID0924507297",
+            "desc": "ELECTRICITY BILL SERVICE CHARGE / VAT",
+            "debit": 12.50,
+            "credit": 0.0,
+        },
+        {
+            "date": "29-NOV-26",
+            "ref": "LID0924634174",
+            "desc": "ELECTRICITY BILL - Palli Bidyut (103010325215) [BREB: 8077418351]",
+            "debit": 13596.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "29-NOV-26",
+            "ref": "LID0924634174",
+            "desc": "ELECTRICITY BILL SERVICE CHARGE / VAT",
+            "debit": 12.50,
+            "credit": 0.0,
+        },
+        {
+            "date": "29-NOV-26",
+            "ref": "LID0924777335",
+            "desc": "ELECTRICITY BILL - Palli Bidyut (103010325343) [BREB: 4637749656]",
+            "debit": 12016.00,
+            "credit": 0.0,
+        },
+        {
+            "date": "29-NOV-26",
+            "ref": "LID0924777335",
+            "desc": "ELECTRICITY BILL SERVICE CHARGE / VAT",
+            "debit": 12.50,
             "credit": 0.0,
         },
     ],
     "brac_account": "2071024810001",
-    "brac_balance": 0.00,
+    "brac_balance": 3573.94,
     "brac_entries": [
         {
-            "date": "28-NOV-26",
-            "particulars": "CRTR/DUTCH-BANGLA BANK NPSB (DEFICIT CLEARANCE)",
-            "ref": "LID0228202601",
-            "amount": 46426.06,
+            "date": "29-NOV-26",
+            "particulars": "CRTR/DUTCH-BANGLA BANK LTD. DHAK/",
+            "ref": "LID02291826312",
+            "amount": 50000.00,
             "type": "credit",
+        },
+        {
+            "date": "27-NOV-26",
+            "particulars": "Loan Recovery For -6071024810001",
+            "ref": "INIT-27NOV-0",
+            "amount": -10.00,
+            "type": "debit",
         },
         {
             "date": "27-NOV-26",
@@ -86,16 +103,9 @@ LEDGER_STATE: Dict[str, Any] = {
         {
             "date": "25-NOV-26",
             "particulars": "Loan Recovery For -6071024810001",
-            "ref": "INIT-25NOV-2",
+            "ref": "INIT-25NOV-0",
             "amount": -2051.59,
             "type": "debit",
-        },
-        {
-            "date": "23-NOV-26",
-            "particulars": "CRTR/DUTCH-BANGLA BANK LTD. DHAK/",
-            "ref": "INIT-23NOV-3",
-            "amount": 100.00,
-            "type": "credit",
         },
     ],
 }
