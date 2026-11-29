@@ -543,14 +543,14 @@
 
   <div class="control-panel">
     <div class="control-header">
-      <h2>DBBL Statement &amp; NPSB Transaction Memo Controller (28-NOV-26)</h2>
-      <span class="clock-badge" id="liveClock">28-Nov-2026 03:40 AM</span>
+      <h2>DBBL Statement &amp; NPSB Transaction Memo Controller (29-NOV-26)</h2>
+      <span class="clock-badge" id="liveClock">29-Nov-2026 08:45 AM</span>
     </div>
 
     <div class="form-grid">
       <div class="field-group">
         <label for="inRecName">Receiver Name</label>
-        <input type="text" id="inRecName" value="Sohag mistanno vande" />
+        <input type="text" id="inRecName" value="SOHAG MISTANNO VANDE" />
       </div>
       <div class="field-group">
         <label for="inRecBank">Receiver Bank</label>
@@ -558,7 +558,7 @@
       </div>
       <div class="field-group">
         <label for="inRecBranch">Branch</label>
-        <input type="text" id="inRecBranch" value="CHUADANGA" />
+        <input type="text" id="inRecBranch" value="HEAD OFFICE" />
       </div>
       <div class="field-group">
         <label for="inRecAcc">Receiver Account</label>
@@ -566,11 +566,11 @@
       </div>
       <div class="field-group">
         <label for="inTxId">Memo Transaction ID</label>
-        <input type="text" id="inTxId" value="LID0228202601" />
+        <input type="text" id="inTxId" value="LID02291826312" />
       </div>
       <div class="field-group">
         <label for="inAmount">Amount (BDT)</label>
-        <input type="number" id="inAmount" step="0.01" value="190226.18" />
+        <input type="number" id="inAmount" step="0.01" value="50000.00" />
       </div>
       <div class="field-group">
         <label for="inCharge">NPSB Charge (BDT)</label>
@@ -578,14 +578,14 @@
       </div>
       <div class="field-group">
         <label for="inDate">Statement Date (DD-MMM-YY)</label>
-        <input type="text" id="inDate" value="28-NOV-26" />
+        <input type="text" id="inDate" value="29-NOV-26" />
       </div>
     </div>
 
     <div class="btn-row">
-      <button type="button" class="btn btn-primary" onclick="addTransferToStatement()">+ Add Entry to Statement</button>
+      <button type="button" class="btn btn-primary" id="btnAddTransfer" onclick="addTransferToStatement()">+ Add Entry to Statement</button>
       <button type="button" class="btn btn-emerald" onclick="window.print()">Print / Save PDF</button>
-      <button type="button" class="btn btn-outline" onclick="resetSampleData()">Reset Today (28-NOV-26)</button>
+      <button type="button" class="btn btn-outline" onclick="resetSampleData()">Reset Today (29-NOV-26)</button>
     </div>
 
     <div class="facility-box">
@@ -618,11 +618,11 @@
         </div>
       </div>
       <div class="btn-row">
-        <button type="button" class="btn btn-emerald" onclick="addUtilityToStatement()">+ Pay Recharge / Electricity / Facility</button>
+        <button type="button" class="btn btn-emerald" id="btnAddUtility" onclick="addUtilityToStatement()">+ Pay Recharge / Electricity / Facility</button>
       </div>
     </div>
 
-    <div class="status-msg" id="statusMsg">Active for 28-NOV-26: DBBL Statement, BRAC Bank Account &amp; NPSB Memo synced.</div>
+    <div class="status-msg" id="statusMsg">Active for 29-NOV-26: LID02291826312 (50,000.00 BDT) &amp; BRAC Balance (3,573.94 BDT) synced.</div>
   </div>
 
   <div class="statement-sheet">
@@ -641,7 +641,7 @@
       </div>
       <div class="st-doc-label">
         <h1>ACCOUNT STATEMENT</h1>
-        <p id="stPrintDate">Generated: 28-Nov-2026 03:40 AM</p>
+        <p id="stPrintDate">Generated: 29-Nov-2026 08:45 AM</p>
       </div>
     </div>
 
@@ -688,7 +688,7 @@
     <div class="brac-header">
       <div>
         <div class="brac-brand">BRAC BANK PLC — AGENT BANKING ACCOUNT</div>
-        <div class="brac-sub">Real-Time Synchronized Receiver Account &amp; Mini Statement (Updated 28-NOV-26)</div>
+        <div class="brac-sub">Real-Time Synchronized Receiver Account &amp; Mini Statement (Updated 29-NOV-26)</div>
       </div>
       <span class="clock-badge" id="bracSyncBadge">Synced with DBBL NPSB</span>
     </div>
@@ -697,8 +697,8 @@
       <div class="brac-card">
         <div class="brac-card-title">Receiver Account Details</div>
         <div class="brac-card-acc" id="bracAccNumberDisplay">2071024810001</div>
-        <div style="font-size: 11.5px; margin-top: 4px; font-weight: 700;" id="bracAccNameDisplay">Sohag mistanno vande</div>
-        <div style="font-size: 10.5px; opacity: 0.9; margin-top: 2px;" id="bracBranchDisplay">Branch: CHUADANGA</div>
+        <div style="font-size: 11.5px; margin-top: 4px; font-weight: 700;" id="bracAccNameDisplay">SOHAG MISTANNO VANDE</div>
+        <div style="font-size: 10.5px; opacity: 0.9; margin-top: 2px;" id="bracBranchDisplay">Branch: HEAD OFFICE</div>
         <div style="font-size: 10.5px; opacity: 0.85; margin-top: 10px;">Available Balance</div>
         <div class="brac-card-bal" id="bracAvailableBalance">0.00 BDT</div>
       </div>
@@ -723,68 +723,63 @@
           <span class="memo-bank-name">Dutch-Bangla Bank</span>
         </div>
         <div class="memo-tagline">Your Trusted Partner</div>
-        <div class="memo-title">Transaction Memo</div>
-        <div class="memo-subtitle">Other Bank Transfer (NPSB)</div>
+        <div class="memo-title" id="memoTitle">Transaction Memo</div>
+        <div class="memo-subtitle" id="memoSubtitle">Other Bank Transfer (NPSB)</div>
       </div>
 
-      <div class="memo-group-title">Receiver's Information</div>
-      <div class="memo-line">
-        <span class="memo-key">Name</span>
-        <span class="memo-value" id="memoRecName">Sohag mistanno vande</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Bank</span>
-        <span class="memo-value" id="memoRecBank">BRAC BANK LTD.</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Branch</span>
-        <span class="memo-value" id="memoRecBranch">CHUADANGA</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Account Number</span>
-        <span class="memo-value" id="memoRecAcc">2071024810001</span>
-      </div>
+      <div id="memoBodyContent">
+        <div class="memo-group-title">Receiver's Information</div>
+        <div class="memo-line">
+          <span class="memo-key">Name</span>
+          <span class="memo-value" id="memoRecName">SOHAG MISTANNO VANDE</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Bank</span>
+          <span class="memo-value" id="memoRecBank">BRAC BANK LTD.</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Branch</span>
+          <span class="memo-value" id="memoRecBranch">HEAD OFFICE</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Account Number</span>
+          <span class="memo-value" id="memoRecAcc">2071024810001</span>
+        </div>
 
-      <div class="memo-group-title">Sender's Information</div>
-      <div class="memo-line">
-        <span class="memo-key">Card Type</span>
-        <span class="memo-value">Agent Banking Card</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Card Number</span>
-        <span class="memo-value">0130 **** **** 5995</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Account Number</span>
-        <span class="memo-value">7017511802593</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">NexusPay ID</span>
-        <span class="memo-value">01719732134</span>
-      </div>
+        <div class="memo-group-title">Sender's Information</div>
+        <div class="memo-line">
+          <span class="memo-key">Card Type</span>
+          <span class="memo-value">Agent Banking Card</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Card Number</span>
+          <span class="memo-value">0130 **** **** 5995</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Account Number</span>
+          <span class="memo-value">7017511802593</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">NexusPay ID</span>
+          <span class="memo-value">01719732134</span>
+        </div>
 
-      <div class="memo-group-title">Payment Information</div>
-      <div class="memo-line">
-        <span class="memo-key">Transaction ID</span>
-        <span class="memo-value" id="memoTxId">LID0228202601</span>
-      </div>
-      <div class="memo-line">
-        <span class="memo-key">Date &amp; Time</span>
-        <span class="memo-value" id="memoDateTime">28-Nov-2026 03:40 AM</span>
-      </div>
+        <div class="memo-group-title">Payment Information</div>
+        <div class="memo-line">
+          <span class="memo-key">Transaction ID</span>
+          <span class="memo-value" id="memoTxId">LID02291826312</span>
+        </div>
+        <div class="memo-line">
+          <span class="memo-key">Date &amp; Time</span>
+          <span class="memo-value" id="memoDateTime">29-Nov-2026 08:45 AM</span>
+        </div>
 
-      <div class="memo-amount-box">
-        <span class="memo-amount-label">Amount</span>
-        <span class="memo-amount-val" id="memoAmount">৳ 190,226.18</span>
+        <div class="memo-amount-box">
+          <span class="memo-amount-label">Amount</span>
+          <span class="memo-amount-val" id="memoAmount">৳ 50,000.00</span>
+        </div>
       </div>
 
       <div class="memo-brand-footer">
         <div class="nexus-word">NexusPay</div>
-        <div class="nexus-sub">মানেই সবকিছু</div>
-        <div class="memo-note">*Applicable fee will be deducted</div>
-        <div class="memo-note">This receipt is electronically generated by NexusPay</div>
-      </div>
-    </div>
-  </div>
-
-<scr
+        <div cl
